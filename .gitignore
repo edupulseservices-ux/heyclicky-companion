@@ -1,0 +1,21 @@
+node_modules/
+dist/
+dist-electron/
+coverage/
+release/
+out/
+
+.env
+.env.*
+!.env.example
+*.local
+*.log
+
+.DS_Store
+Thumbs.db
+*.asar
+
+# Local editor and user-specific configuration
+.vscode/
+settings.json
+secrets.json
