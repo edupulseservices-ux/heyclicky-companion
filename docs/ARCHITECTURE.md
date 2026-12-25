@@ -1,4 +1,4 @@
-# Architecture — Clicky Companion (Windows-First)
+# Architecture — Doom Companion (Windows-First)
 
 ## Core Process & Subsystem Boundaries
 1. **Electron Main Process (`electron/main.ts`)**:
@@ -14,7 +14,7 @@
    - `CoordinateMapper` converts normalized `[0.0, 1.0]` coordinates into capture pixels and display-local DIPs, rejecting `NaN`, `Infinity`, out-of-range coordinates, or missing displays.
 4. **Spatial Overlay (`electron/overlay/overlay-manager.ts`, `src/overlay/OverlayView.tsx`)**:
    - Transparent, topmost, non-activating, click-through `BrowserWindow` (`setIgnoreMouseEvents(true, { forward: true })`, `focusable: false`).
-   - Renders top-center status pill, cursor-adjacent 5-bar waveform, glowing triangle pointers, animated arrows, dashed boxes, chalk drawings, handwritten sticky notes, custom node-and-edge SVG diagrams, Three.js 3D schematics, and the top-right Agent Mode card.
+   - Renders top-center status pill, cursor-adjacent 5-bar waveform, glowing triangle pointers, animated arrows, dashed boxes, chalk drawings, handwritten sticky notes (including multiline worked solutions), custom node-and-edge SVG diagrams, and Three.js 3D schematics assembled from validated primitives with labeled callouts.
 5. **Providers (`electron/providers/`)**:
    - Swappable interfaces (`ITranscriptionProvider`, `IAssistantProvider`, `ITtsProvider`, `IAgentRunner`).
    - Vision: OpenAI, Anthropic, Google Gemini, Groq, Local Ollama (verified for vision capability via `/api/tags` + `/api/show`).

@@ -1,7 +1,7 @@
 {
-  "name": "heyclicky-companion",
+  "name": "doom-companion",
   "version": "1.0.0",
-  "description": "Windows-first screen-aware voice & spatial graphics desktop companion inspired by Clicky",
+  "description": "Windows-first screen-aware voice & spatial graphics desktop companion",
   "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "vite",

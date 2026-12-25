@@ -73,7 +73,7 @@ function createControlWindow(): BrowserWindow {
     height: 760,
     minWidth: 880,
     minHeight: 620,
-    title: 'Clicky Companion',
+    title: 'Doom Companion',
     backgroundColor: '#f8f9fb',
     autoHideMenuBar: true,
     show: false,
@@ -555,5 +555,5 @@ app.whenReady().then(async () => {
     }
   });
 
-  logger.info('App', 'Clicky Companion started idle in tray', { isDev });
+  logger.info('App', 'Doom Companion started idle in tray', { isDev });
 });

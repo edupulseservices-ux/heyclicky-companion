@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 function getMicrophoneErrorMessage(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
-      return 'Microphone access was denied. Allow microphone access for Clicky in Windows Settings > Privacy & security > Microphone, then try again.';
+      return 'Microphone access was denied. Allow microphone access for Doom in Windows Settings > Privacy & security > Microphone, then try again.';
     }
     if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
       return 'No microphone was found. Connect a microphone and try again.';
@@ -89,7 +89,7 @@ export function AudioWorker() {
   const audioElRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
-    const api = window.clickyApi;
+    const api = window.doomApi;
     if (!api) return;
 
     const cleanupMic = () => {
@@ -217,5 +217,5 @@ export function AudioWorker() {
     };
   }, []);
 
-  return <div style={{ fontSize: 11, color: '#64748b', padding: 8 }}>Clicky Audio Worker</div>;
+  return <div style={{ fontSize: 11, color: '#64748b', padding: 8 }}>Doom Audio Worker</div>;
 }

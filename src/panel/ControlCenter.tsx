@@ -34,18 +34,18 @@ export function ControlCenter() {
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    const api = window.clickyApi;
+    const api = window.doomApi;
     if (!api) return;
     void api.getSnapshot().then(setSnap);
     return api.onSnapshot(setSnap);
   }, []);
 
-  const api = window.clickyApi;
+  const api = window.doomApi;
 
   if (!api) {
     return (
       <div className="dot-grid-bg" style={{ minHeight: '100vh', padding: 32 }}>
-        <h1>Clicky Companion</h1>
+        <h1>Doom Companion</h1>
         <p>Electron preload bridge not detected. Launch via `npm start` inside Electron.</p>
       </div>
     );
@@ -56,7 +56,7 @@ export function ControlCenter() {
       <div className="dot-grid-bg" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#475569' }}>
         <div style={{ textAlign: 'center' }}>
           <div className="mono-font" style={{ fontSize: 22, fontWeight: 700, marginBottom: 6 }}>^ ω ^</div>
-          <div style={{ fontSize: 14 }}>loading clicky companion...</div>
+          <div style={{ fontSize: 14 }}>loading doom companion...</div>
         </div>
       </div>
     );
@@ -108,7 +108,7 @@ export function ControlCenter() {
         flexDirection: 'column',
       }}
     >
-      {/* Top Bar (inspired by heyclicky.com menu bar) */}
+      {/* Top bar */}
       <header
         style={{
           display: 'flex',
@@ -141,7 +141,7 @@ export function ControlCenter() {
             ^v^
           </div>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>clicky companion</div>
+            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>doom companion</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>
               hotkey: <span className="mono-font">{settings.hotkey}</span> · status:{' '}
               <strong>{settings.paused ? 'PAUSED' : snap.state}</strong>
@@ -480,14 +480,14 @@ export function ControlCenter() {
 
             {/* Prompt Box */}
             <section style={{ padding: 18, borderRadius: 16, background: '#ffffff', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>ask clicky anything about your screen</div>
+              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>ask doom anything about your screen</div>
               <form onSubmit={(e) => void handleSubmitPrompt(e)} style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 10 }}>
                   <input
                     type="text"
                     value={promptInput}
                     onChange={(e) => setPromptInput(e.target.value)}
-                    placeholder={`Hold ${settings.hotkey} to speak, or type a question (e.g. "where do I click?" or "clicky agent: research top AI tools as CSV")`}
+                    placeholder={`Hold ${settings.hotkey} to speak, or type a question (e.g. "where do I click?" or "doom agent: research top AI tools as CSV")`}
                     style={{
                       flex: 1,
                       padding: '10px 14px',

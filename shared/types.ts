@@ -132,6 +132,20 @@ export interface DiagramCallout {
   targetYNorm?: number;
 }
 
+export interface Diagram3DPart {
+  shape: 'box' | 'sphere' | 'cylinder' | 'cone' | 'torus';
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  height: number;
+  depth: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+  color?: AccentColor;
+}
+
 export interface Diagram3DSpec {
   id: string;
   displayId: string;
@@ -140,8 +154,9 @@ export interface Diagram3DSpec {
   widthNorm: number;
   heightNorm: number;
   title: string;
-  kind: 'hardware_board' | 'geometry_prism' | 'blueprint_aircraft' | 'flowchart_nodes';
+  kind: 'hardware_board' | 'geometry_prism' | 'blueprint_aircraft' | 'flowchart_nodes' | 'custom_model';
   callouts: DiagramCallout[];
+  parts?: Diagram3DPart[];
 }
 
 export interface VectorDiagramNode {

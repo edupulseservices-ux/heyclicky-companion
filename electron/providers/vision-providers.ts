@@ -6,7 +6,7 @@ import { IAssistantProvider } from './interfaces';
 const VISION_TIMEOUT_MS = 45000;
 const OLLAMA_TIMEOUT_MS = 60000;
 const OLLAMA_MAX_RESPONSE_TOKENS = 160;
-const OLLAMA_MAX_DIAGRAM_RESPONSE_TOKENS = 512;
+const OLLAMA_MAX_DIAGRAM_RESPONSE_TOKENS = 1024;
 
 function mergeSignalWithTimeout(parent: AbortSignal, timeoutMs: number): { signal: AbortSignal; cleanup: () => void } {
   const controller = new AbortController();
@@ -113,9 +113,22 @@ export class OllamaVisionProvider implements IAssistantProvider {
         .slice(-2)
         .map((turn) => ({ ...turn, text: turn.text.slice(0, 160) })),
     });
-    const asksForDiagram =
-      /\b(diagram|flowchart|draw(?:ing)?|sketch|illustrat(?:e|ion)|visual(?:ly|i[sz](?:e|ation))?|chart)\b/i.test(
+    const asksForWorkedSolution =
+      /\b(?:solve|calculate|compute|work\s+(?:it\s+)?out|evaluate|simplify|differentiate|integrate|factor|expand|prove)\b|\bfind\s+(?:the\s+)?(?:value|solution|[a-z])\b/i.test(
         context.transcript,
+      ) ||
+      Boolean(
+        !context.screenshot &&
+          /\b(?:explain|teach|walk me through|break down)\b/i.test(context.transcript),
+      );
+    const asksForDiagram =
+      /\b(diagram|flowchart|draw(?:ing)?|sketch|illustrat(?:e|ion)|visual(?:ly|i[sz](?:e|ation))?|chart|3d|3[- ]d|three[- ]d|three[- ]dimensional|model)\b/i.test(
+        context.transcript,
+      ) ||
+      asksForWorkedSolution ||
+      Boolean(
+        context.screenshot &&
+          /\b(explain|show me|what is|what's|how does|how do|walk me through|break down)\b/i.test(context.transcript),
       );
 
     const images =
@@ -171,7 +184,7 @@ export class OllamaVisionProvider implements IAssistantProvider {
         }
       }
 
-      const structured = ResponseParser.parse(fullText, displayId, this.validDisplayIds);
+      const structured = ResponseParser.parse(fullText, displayId, this.validDisplayIds, context.transcript);
       if (!structured.answer.trim()) {
         throw new Error('Ollama returned an empty response.');
       }
@@ -196,6 +209,7 @@ async function* streamOpenAiCompatibleVision(
   context: SessionContext,
   signal: AbortSignal,
   maxCompletionTokens?: number,
+  reasoningFormat?: 'hidden',
 ): AsyncIterable<AssistantChunk> {
   if (!apiKey) throw new Error(`${providerName} API key is not configured.`);
   const displayId = context.screenshot?.displayId ?? validDisplayIds[0] ?? 'DISPLAY-1';
@@ -226,6 +240,7 @@ async function* streamOpenAiCompatibleVision(
         model,
         stream: true,
         response_format: { type: 'json_object' },
+        ...(reasoningFormat ? { reasoning_format: reasoningFormat } : {}),
         ...(maxCompletionTokens ? { max_completion_tokens: maxCompletionTokens } : {}),
         messages: [
           { role: 'system', content: systemPrompt },
@@ -251,6 +266,32 @@ async function* streamOpenAiCompatibleVision(
     const decoder = new TextDecoder();
     let buffer = '';
     let fullText = '';
+    let finishReason: string | undefined;
+    const parseDelta = (line: string): string => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) return '';
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') return '';
+      let parsed: {
+        error?: { message?: unknown };
+        choices?: Array<{
+          delta?: { content?: unknown };
+          finish_reason?: unknown;
+        }>;
+      };
+      try {
+        parsed = JSON.parse(payload) as typeof parsed;
+      } catch {
+        return '';
+      }
+      const errorMessage = parsed.error?.message;
+      if (typeof errorMessage === 'string' && errorMessage.trim()) {
+        throw new Error(`${providerName} stream error: ${errorMessage.slice(0, 500)}`);
+      }
+      const choice = parsed.choices?.[0];
+      if (typeof choice?.finish_reason === 'string') finishReason = choice.finish_reason;
+      return typeof choice?.delta?.content === 'string' ? choice.delta.content : '';
+    };
 
     while (true) {
       const { value, done } = await reader.read();
@@ -259,24 +300,28 @@ async function* streamOpenAiCompatibleVision(
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) continue;
-        const payload = trimmed.slice(5).trim();
-        if (payload === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(payload) as { choices?: Array<{ delta?: { content?: string } }> };
-          const delta = parsed.choices?.[0]?.delta?.content ?? '';
-          if (delta) {
-            fullText += delta;
-            yield { type: 'delta', textDelta: delta };
-          }
-        } catch {
-          // Ignore partial SSE lines.
-        }
+        const delta = parseDelta(line);
+        if (!delta) continue;
+        fullText += delta;
+        yield { type: 'delta', textDelta: delta };
       }
     }
 
-    const structured = ResponseParser.parse(fullText, displayId, validDisplayIds);
+    buffer += decoder.decode();
+    for (const line of buffer.split('\n')) {
+      const delta = parseDelta(line);
+      if (!delta) continue;
+      fullText += delta;
+      yield { type: 'delta', textDelta: delta };
+    }
+    if (!fullText.trim()) {
+      if (finishReason === 'length') {
+        throw new Error(`${providerName} stopped at the output token limit before producing an answer.`);
+      }
+      throw new Error(`${providerName} returned an empty response.`);
+    }
+
+    const structured = ResponseParser.parse(fullText, displayId, validDisplayIds, context.transcript);
     yield { type: 'complete', structured };
   } finally {
     cleanup();
@@ -317,6 +362,10 @@ export class GroqVisionProvider implements IAssistantProvider {
   ) {}
 
   async *streamResponse(context: SessionContext, signal: AbortSignal): AsyncIterable<AssistantChunk> {
+    const needsExpandedResponse =
+      /\b(?:3d|3[- ]d|three[- ]d|vector|diagram|flowchart|solve|calculate|compute|explain|how|why)\b/i.test(
+        context.transcript,
+      );
     yield* streamOpenAiCompatibleVision(
       'https://api.groq.com/openai/v1/chat/completions',
       'Groq',
@@ -325,7 +374,8 @@ export class GroqVisionProvider implements IAssistantProvider {
       this.validDisplayIds,
       context,
       signal,
-      512,
+      needsExpandedResponse ? 900 : 512,
+      'hidden',
     );
   }
 }
@@ -412,7 +462,7 @@ export class AnthropicVisionProvider implements IAssistantProvider {
         }
       }
 
-      const structured = ResponseParser.parse(fullText, displayId, this.validDisplayIds);
+      const structured = ResponseParser.parse(fullText, displayId, this.validDisplayIds, context.transcript);
       yield { type: 'complete', structured };
     } finally {
       cleanup();
@@ -470,7 +520,7 @@ export class GeminiVisionProvider implements IAssistantProvider {
       if (fullText) {
         yield { type: 'delta', textDelta: fullText };
       }
-      const structured = ResponseParser.parse(fullText, displayId, this.validDisplayIds);
+      const structured = ResponseParser.parse(fullText, displayId, this.validDisplayIds, context.transcript);
       yield { type: 'complete', structured };
     } finally {
       cleanup();

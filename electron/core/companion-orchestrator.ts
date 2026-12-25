@@ -282,7 +282,7 @@ export class CompanionOrchestrator {
     if (!trimmed) return;
     const settings = this.ports.settingsRepo.get();
     if (settings.paused) {
-      this.lastError = 'Clicky is paused. Resume from the tray or Control Center first.';
+      this.lastError = 'Doom is paused. Resume from the tray or Control Center first.';
       await this.emitSnapshot();
       return;
     }

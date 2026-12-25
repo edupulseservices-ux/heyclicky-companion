@@ -26,7 +26,7 @@ export class LocalWhisperProvider implements ITranscriptionProvider {
 
   async transcribe(audio: AudioBufferInput, signal: AbortSignal): Promise<string> {
     if (signal.aborted) throw new Error('Transcription cancelled');
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clicky-stt-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'doom-stt-'));
     const ext = audio.mimeType === 'audio/wav' ? 'wav' : 'webm';
     const audioFile = path.join(tmpDir, `input.${ext}`);
     try {

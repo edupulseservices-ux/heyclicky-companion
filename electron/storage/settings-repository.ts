@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { AppSettings } from '../../shared/types';
 
-export const SETTINGS_SCHEMA_VERSION = 1;
+export const SETTINGS_SCHEMA_VERSION = 2;
 
 export function createDefaultSettings(agentWorkspaceDir?: string): AppSettings {
   return {
@@ -30,7 +30,7 @@ export function createDefaultSettings(agentWorkspaceDir?: string): AppSettings {
     overlayAutoClearMs: 18000,
     cursorBuddyEnabled: true,
     accentColor: 'orange',
-    visionProvider: 'openai',
+    visionProvider: 'groq',
     ollamaBaseUrl: 'http://127.0.0.1:11434',
     ollamaModel: 'moondream',
     openaiModel: 'gpt-4o-mini',
@@ -44,7 +44,7 @@ export function createDefaultSettings(agentWorkspaceDir?: string): AppSettings {
     windowsTtsVoice: 'Microsoft Zira Desktop',
     windowsTtsRate: 1,
     elevenLabsVoiceId: '21m00Tcm4TlvDq8ikWAM',
-    agentWorkspaceDir: agentWorkspaceDir ?? path.join(os.homedir(), 'Documents', 'ClickyWorkspace'),
+    agentWorkspaceDir: agentWorkspaceDir ?? path.join(os.homedir(), 'Documents', 'DoomWorkspace'),
   };
 }
 
@@ -77,8 +77,16 @@ export class SettingsRepository {
         parsed && typeof parsed === 'object' && 'settings' in parsed && parsed.settings
           ? parsed.settings
           : (parsed as Partial<AppSettings>);
+      const schemaVersion =
+        parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && typeof parsed.schemaVersion === 'number'
+          ? parsed.schemaVersion
+          : 0;
+      const settingsToMigrate =
+        schemaVersion < SETTINGS_SCHEMA_VERSION && rawSettings.visionProvider === 'openai'
+          ? { ...rawSettings, visionProvider: 'groq' as const }
+          : rawSettings;
 
-      const merged = this.migrateAndValidate(rawSettings, defaults);
+      const merged = this.migrateAndValidate(settingsToMigrate, defaults);
       this.writeEnvelope(merged);
       return merged;
     } catch {

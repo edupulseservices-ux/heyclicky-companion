@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { Diagram3DSpec } from '../../shared/types';
+import { AccentColor, Diagram3DPart, Diagram3DSpec } from '../../shared/types';
 
 interface Props {
   spec: Diagram3DSpec;
@@ -8,7 +8,58 @@ interface Props {
   heightPx: number;
 }
 
-function buildDiagramScene(kind: Diagram3DSpec['kind']): THREE.Group {
+const MODEL_COLORS: Record<AccentColor, number> = {
+  orange: 0xf97316,
+  red: 0xef4444,
+  green: 0x22c55e,
+  blue: 0x3b82f6,
+  yellow: 0xeab308,
+};
+
+function buildCustomModel(parts: Diagram3DPart[]): THREE.Group {
+  const group = new THREE.Group();
+  for (const part of parts) {
+    let geometry: THREE.BufferGeometry;
+    switch (part.shape) {
+      case 'sphere':
+        geometry = new THREE.SphereGeometry(0.5, 24, 16);
+        break;
+      case 'cylinder':
+        geometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+        break;
+      case 'cone':
+        geometry = new THREE.ConeGeometry(0.5, 1, 24);
+        break;
+      case 'torus':
+        geometry = new THREE.TorusGeometry(0.38, 0.12, 12, 32);
+        break;
+      default:
+        geometry = new THREE.BoxGeometry(1, 1, 1);
+        break;
+    }
+
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({
+        color: MODEL_COLORS[part.color ?? 'blue'],
+        roughness: 0.38,
+        metalness: part.shape === 'cylinder' || part.shape === 'torus' ? 0.42 : 0.16,
+      }),
+    );
+    mesh.position.set(part.x, part.y, part.z);
+    mesh.scale.set(part.width, part.height, part.depth);
+    mesh.rotation.set(part.rotationX, part.rotationY, part.rotationZ);
+    group.add(mesh);
+  }
+  return group;
+}
+
+function buildDiagramScene(spec: Diagram3DSpec): THREE.Group {
+  const { kind } = spec;
+  if (kind === 'custom_model') {
+    return buildCustomModel(spec.parts ?? []);
+  }
+
   const group = new THREE.Group();
 
   if (kind === 'hardware_board') {
@@ -109,6 +160,7 @@ function buildDiagramScene(kind: Diagram3DSpec['kind']): THREE.Group {
 
 export function Diagram3DWidget({ spec, widthPx, heightPx }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const partsKey = JSON.stringify(spec.parts ?? []);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -137,12 +189,25 @@ export function Diagram3DWidget({ spec, widthPx, heightPx }: Props) {
     dir.position.set(3, 5, 4);
     scene.add(dir);
 
-    const model = buildDiagramScene(spec.kind);
+    const model = buildDiagramScene(spec);
     scene.add(model);
+
+    if (spec.kind === 'custom_model') {
+      const bounds = new THREE.Box3().setFromObject(model);
+      if (!bounds.isEmpty()) {
+        const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+        const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+        const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
+        const fitDistance = sphere.radius / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
+        const viewDirection = new THREE.Vector3(2.4, 1.85, 3.3).normalize();
+        camera.position.copy(sphere.center).addScaledVector(viewDirection, Math.max(2.4, fitDistance * 1.15));
+        camera.lookAt(sphere.center);
+      }
+    }
 
     let animId = 0;
     const renderLoop = () => {
-      model.rotation.y += 0.008;
+      if (spec.kind !== 'custom_model') model.rotation.y += 0.008;
       renderer?.render(scene, camera);
       animId = requestAnimationFrame(renderLoop);
     };
@@ -150,10 +215,17 @@ export function Diagram3DWidget({ spec, widthPx, heightPx }: Props) {
 
     return () => {
       cancelAnimationFrame(animId);
+      model.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
       renderer?.dispose();
       el.innerHTML = '';
     };
-  }, [spec.kind, widthPx, heightPx]);
+  }, [spec.kind, partsKey, widthPx, heightPx]);
 
   return (
     <div
@@ -167,7 +239,7 @@ export function Diagram3DWidget({ spec, widthPx, heightPx }: Props) {
         backdropFilter: 'blur(10px)',
         boxShadow: '0 16px 40px rgba(0,0,0,0.35)',
         overflow: 'hidden',
-        animation: 'clicky-float-in 240ms ease-out',
+        animation: 'doom-float-in 240ms ease-out',
       }}
     >
       <div
@@ -190,6 +262,30 @@ export function Diagram3DWidget({ spec, widthPx, heightPx }: Props) {
       </div>
 
       <div ref={mountRef} style={{ width: widthPx, height: heightPx }} />
+
+      {spec.callouts.some((callout) => callout.targetXNorm !== undefined && callout.targetYNorm !== undefined) && (
+        <svg
+          width={widthPx}
+          height={heightPx}
+          viewBox={`0 0 ${widthPx} ${heightPx}`}
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+          aria-hidden="true"
+        >
+          {spec.callouts.map((callout, idx) =>
+            callout.targetXNorm !== undefined && callout.targetYNorm !== undefined ? (
+              <g key={`callout-line-${idx}`} stroke="#93c5fd" strokeWidth="1.5">
+                <line
+                  x1={callout.targetXNorm * widthPx}
+                  y1={callout.targetYNorm * heightPx}
+                  x2={callout.xNorm * widthPx}
+                  y2={callout.yNorm * heightPx}
+                />
+                <circle cx={callout.targetXNorm * widthPx} cy={callout.targetYNorm * heightPx} r="3" fill="#bfdbfe" />
+              </g>
+            ) : null,
+          )}
+        </svg>
+      )}
 
       {spec.callouts.map((c, idx) => (
         <div

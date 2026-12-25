@@ -1,6 +1,6 @@
-# Clicky Companion
+# Doom Companion
 
-> **Working title:** the project name may change. This is a Windows desktop companion that can answer questions using an optional screen capture, voice input, and visual overlays.
+> This is a Windows desktop companion that can answer questions using an optional screen capture, voice input, and visual overlays.
 
 Built by **EduPulse Technologies**, a student-led technology initiative. The app and its AI-generated answers are experimental: models can make mistakes, misread screenshots, or omit a useful visual. Always verify important answers, especially technical, medical, financial, or safety-related advice.
 
@@ -8,13 +8,13 @@ Built by **EduPulse Technologies**, a student-led technology initiative. The app
 
 - Accepts typed questions or push-to-talk speech.
 - Can capture the active display once for a request when screen capture is enabled.
-- Returns text and optional speech, with on-screen pointers, arrows, boxes, drawings, sticky notes, custom 2D flowcharts, or supported 3D reference diagrams.
+- Returns text and optional speech, with on-screen pointers, arrows, boxes, drawings, sticky notes for explanations and worked solutions, custom 2D flowcharts, or context-aware 3D models assembled from validated primitives.
 - Supports OpenAI, Anthropic, Google Gemini, Groq, and local Ollama vision providers.
 - Supports local Whisper, OpenAI Whisper, or AssemblyAI speech recognition, and Windows SAPI, OpenAI, or ElevenLabs speech output.
 - Includes an optional agent workflow for supported research/file tasks. It asks for approval before execution.
 - Includes an overlay test lab whose presets demonstrate graphics without making an AI request.
 
-The overlay is a visual aid, not a guarantee of correct object recognition or a fully general-purpose diagramming system.
+The overlay is a visual aid, not a guarantee of correct object recognition or a fully general-purpose diagramming system. 3D models are generated from the visible context when they materially help, with bounded geometry and labeled callouts.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ npm.cmd install
 npm.cmd start
 ```
 
-`npm.cmd start` builds the renderer and Electron app, then launches Clicky Companion. The `launch-clicky.cmd` helper can also start the already-installed app from Windows Explorer or a shortcut.
+`npm.cmd start` builds the renderer and Electron app, then launches Doom Companion. The `launch-doom.cmd` helper can also start the already-installed app from Windows Explorer or a shortcut.
 
 For development:
 
@@ -65,6 +65,7 @@ Examples:
 - “What does this error mean?”
 - “Show me which control to use.”
 - “Explain this process with a simple diagram.”
+- “Solve 2x + 3 = 7 and show the steps on a sticky note.”
 
 ### Ask by voice
 

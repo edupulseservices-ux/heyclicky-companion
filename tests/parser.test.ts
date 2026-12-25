@@ -58,6 +58,24 @@ describe('ResponseParser', () => {
     expect(parsed.agentProposal?.targetFilename).toBe('creators.csv');
   });
 
+  it('preserves multiline worked solutions in sticky notes beyond the short-label limit', () => {
+    const working = [
+      'Solve: 2x + 3 = 7',
+      '2x = 4',
+      'x = 2',
+      ...Array.from({ length: 9 }, (_, index) => `Check ${index + 1}: 2(2) + 3 = 7`),
+    ].join('\n');
+    const parsed = ResponseParser.parse(JSON.stringify({
+      answer: 'The solution is x = 2.',
+      annotations: {
+        sticky_notes: [{ display_id: 'DISPLAY-1', x_norm: 0.65, y_norm: 0.12, text: working }],
+      },
+    }), 'DISPLAY-1', ['DISPLAY-1']);
+
+    expect(parsed.annotations.stickyNotes[0].text).toBe(working);
+    expect(parsed.annotations.stickyNotes[0].text.length).toBeGreaterThan(140);
+  });
+
   it('rejects malformed custom diagrams instead of rendering unbounded geometry', () => {
     const raw = JSON.stringify({
       answer: 'Here is the process.',
@@ -90,6 +108,187 @@ describe('ResponseParser', () => {
           y_norm: 0.3,
           title: 'Unsupported',
           kind: 'arbitrary_generated_3d_model',
+        }],
+      },
+    });
+
+    const parsed = ResponseParser.parse(raw, 'DISPLAY-1', ['DISPLAY-1']);
+    expect(parsed.annotations.diagrams).toHaveLength(0);
+  });
+
+  it('parses bounded custom 3D models and their part callout targets', () => {
+    const raw = JSON.stringify({
+      answer: 'This cutaway shows the engine parts.',
+      annotations: {
+        diagrams: [{
+          display_id: 'DISPLAY-1',
+          x_norm: 0.56,
+          y_norm: 0.18,
+          width_norm: 0.6,
+          height_norm: 0.52,
+          title: 'Jet engine cutaway',
+          kind: 'custom_model',
+          parts: [
+            {
+              shape: 'cylinder',
+              x: 0,
+              y: 0,
+              z: 0,
+              width: 1.8,
+              height: 0.42,
+              depth: 0.42,
+              rotation_z: 1.57,
+              color: 'blue',
+            },
+            {
+              shape: 'torus',
+              x: 0.35,
+              y: 0,
+              z: 0,
+              width: 0.6,
+              height: 0.6,
+              depth: 0.6,
+              color: 'orange',
+            },
+            { shape: 'sphere', x: -0.3, y: 0, z: 0, width: 0.3, height: 0.3, depth: 0.3 },
+            { shape: 'cone', x: 0.8, y: 0, z: 0, width: 0.35, height: 0.35, depth: 0.35 },
+            {
+              shape: 'box',
+              x: 100,
+              y: 0,
+              z: 0,
+              width: 1,
+              height: 1,
+              depth: 1,
+            },
+          ],
+          callouts: [{
+            label: 'Compressor',
+            x_norm: 0.16,
+            y_norm: 0.42,
+            target_x_norm: 0.44,
+            target_y_norm: 0.5,
+          }, {
+            label: 'Turbine',
+            x_norm: 0.84,
+            y_norm: 0.58,
+            target_x_norm: 0.68,
+            target_y_norm: 0.5,
+          }],
+        }],
+      },
+    });
+
+    const parsed = ResponseParser.parse(raw, 'DISPLAY-1', ['DISPLAY-1']);
+    expect(parsed.annotations.diagrams).toHaveLength(1);
+    expect(parsed.annotations.diagrams[0]).toMatchObject({
+      kind: 'custom_model',
+      callouts: [
+        { label: 'Compressor', targetXNorm: 0.44, targetYNorm: 0.5 },
+        { label: 'Turbine', targetXNorm: 0.68, targetYNorm: 0.5 },
+      ],
+    });
+    expect(parsed.annotations.diagrams[0].parts?.slice(0, 2)).toMatchObject([
+      { shape: 'cylinder', rotationZ: 1.57 },
+      { shape: 'torus' },
+    ]);
+    expect(parsed.annotations.diagrams[0].widthNorm).toBeCloseTo(0.44);
+  });
+
+  it('keeps explicit vector flowcharts vector-only and adds a fallback when the model omits one', () => {
+    const raw = JSON.stringify({
+      answer: 'This flowchart shows the engine cycle: air enters the compressor, fuel burns in the combustor, and hot exhaust spins the turbine.',
+      annotations: {
+        diagrams: [{
+          display_id: 'DISPLAY-1',
+          x_norm: 0.55,
+          y_norm: 0.2,
+          width_norm: 0.35,
+          height_norm: 0.4,
+          title: 'Aircraft',
+          kind: 'blueprint_aircraft',
+        }],
+        vector_diagrams: [],
+      },
+    });
+
+    const parsed = ResponseParser.parse(raw, 'DISPLAY-1', ['DISPLAY-1'], 'Create a custom vector flowchart.');
+    expect(parsed.annotations.diagrams).toHaveLength(0);
+    expect(parsed.annotations.vectorDiagrams).toHaveLength(1);
+    expect(parsed.annotations.vectorDiagrams[0].nodes.map((node) => node.label)).toEqual([
+      'air enters the compressor',
+      'fuel burns in the combustor',
+      'hot exhaust spins the turbine',
+    ]);
+  });
+
+  it('uses a 3D flow diagram when the request combines 3D and vector wording', () => {
+    const raw = JSON.stringify({
+      answer: 'Air enters the compressor, fuel burns in the combustor, then exhaust spins the turbine.',
+      annotations: { diagrams: [], vector_diagrams: [] },
+    });
+
+    const parsed = ResponseParser.parse(
+      raw,
+      'DISPLAY-1',
+      ['DISPLAY-1'],
+      'Create a 3D vector diagram to explain how a jet engine works.',
+    );
+
+    expect(parsed.annotations.vectorDiagrams).toHaveLength(0);
+    expect(parsed.annotations.diagrams).toMatchObject([
+      {
+        kind: 'flowchart_nodes',
+        title: '3D Process Diagram',
+        callouts: [
+          { label: 'Air enters the compressor' },
+          { label: 'fuel burns in the combustor' },
+          { label: 'exhaust spins the turbine' },
+        ],
+      },
+    ]);
+  });
+
+  it('provides a 3D aircraft model for an explicit request when the model omits one', () => {
+    const raw = JSON.stringify({
+      answer: 'This is an aircraft.',
+      annotations: { diagrams: [], vector_diagrams: [] },
+    });
+
+    const parsed = ResponseParser.parse(raw, 'DISPLAY-1', ['DISPLAY-1'], 'Make this a 3D model.');
+    expect(parsed.annotations.vectorDiagrams).toHaveLength(0);
+    expect(parsed.annotations.diagrams).toMatchObject([
+      {
+        kind: 'blueprint_aircraft',
+        title: 'Aircraft 3D Model',
+        callouts: [{ label: 'Wing' }, { label: 'Engine' }],
+      },
+    ]);
+  });
+
+  it('does not claim an unsupported 3D model was generated', () => {
+    const raw = JSON.stringify({
+      answer: 'Here is a 3D model of the blender.',
+      annotations: { diagrams: [], vector_diagrams: [] },
+    });
+
+    const parsed = ResponseParser.parse(raw, 'DISPLAY-1', ['DISPLAY-1'], 'Create a 3D model of a blender.');
+    expect(parsed.annotations.diagrams).toHaveLength(0);
+    expect(parsed.answer).toBe('I could not create a reliable 3D model from the available context.');
+  });
+
+  it('rejects custom 3D models without enough valid parts', () => {
+    const raw = JSON.stringify({
+      answer: 'Here is the model.',
+      annotations: {
+        diagrams: [{
+          x_norm: 0.2,
+          y_norm: 0.2,
+          kind: 'custom_model',
+          parts: [
+            { shape: 'sphere', x: 0, y: 0, z: 0, width: 0.01, height: 1, depth: 1 },
+            { shape: 'unknown', x: 0, y: 0, z: 0, width: 1, height: 1, depth: 1 },
+          ],
         }],
       },
     });

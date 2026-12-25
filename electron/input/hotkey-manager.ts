@@ -149,7 +149,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-public static class ClickyKeyHook {
+public static class DoomKeyHook {
   private const int WH_KEYBOARD_LL = 13;
   private const int WM_KEYDOWN = 0x0100;
   private const int WM_KEYUP = 0x0101;
@@ -246,11 +246,11 @@ public static class ClickyKeyHook {
 [System.Threading.Tasks.Task]::Run([Action]{
   try {
     while ($line = [Console]::In.ReadLine()) {
-      if ($line -eq 'QUIT') { [ClickyKeyHook]::Stop(); break }
+      if ($line -eq 'QUIT') { [DoomKeyHook]::Stop(); break }
     }
-  } catch { [ClickyKeyHook]::Stop() }
+  } catch { [DoomKeyHook]::Stop() }
 }) | Out-Null
-[ClickyKeyHook]::Run(${chord.vkCode}, $${chord.ctrl}, $${chord.shift}, $${chord.alt}, $${chord.win})
+[DoomKeyHook]::Run(${chord.vkCode}, $${chord.ctrl}, $${chord.shift}, $${chord.alt}, $${chord.win})
 `.trim();
 
     try {

@@ -25,7 +25,7 @@ function makeHarness(options?: {
   throwInVision?: boolean;
   privacyMode?: 'local_only' | 'cloud_with_confirmation' | 'cloud_allowed';
 }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clicky-orch-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doom-orch-'));
   const settingsRepo = new SettingsRepository(dir);
   if (options?.privacyMode) {
     settingsRepo.update({ privacyMode: options.privacyMode });

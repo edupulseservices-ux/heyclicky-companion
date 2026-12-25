@@ -34,7 +34,7 @@ function CursorWaveform({ color, level, active }: { color: string; level: number
               backgroundColor: color,
               boxShadow: `0 0 8px ${color}`,
               transform: `scaleY(${dynamicScale})`,
-              animation: active ? `clicky-bar-bounce ${0.55 + idx * 0.09}s ease-in-out infinite` : 'none',
+              animation: active ? `doom-bar-bounce ${0.55 + idx * 0.09}s ease-in-out infinite` : 'none',
             }}
           />
         );
@@ -50,7 +50,7 @@ export function OverlayView() {
 
   useEffect(() => {
     document.body.classList.add('overlay-body');
-    const api = window.clickyApi;
+    const api = window.doomApi;
     if (!api) return;
     return api.onOverlayState((next) => {
       setPayload(next);
@@ -109,7 +109,7 @@ export function OverlayView() {
             fontSize: 13,
             fontWeight: 600,
             zIndex: 40,
-            animation: 'clicky-float-in 180ms ease-out',
+            animation: 'doom-float-in 180ms ease-out',
           }}
         >
           <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12, color: theme.main }}>^ ω ^</span>
@@ -125,7 +125,7 @@ export function OverlayView() {
         </div>
       )}
 
-      {/* 2. Top-Right Dark Frosted Agent Mode Toast (matches clicky-agent.mp4) */}
+      {/* 2. Top-Right Dark Frosted Agent Mode Toast (matches doom-agent.mp4) */}
       {payload.agentTask && (
         <div
           style={{
@@ -141,7 +141,7 @@ export function OverlayView() {
             boxShadow: '0 16px 36px rgba(0,0,0,0.4)',
             color: '#f8fafc',
             zIndex: 38,
-            animation: 'clicky-float-in 200ms ease-out',
+            animation: 'doom-float-in 200ms ease-out',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -232,7 +232,7 @@ export function OverlayView() {
               <polygon points="0 0, 10 4, 0 8" fill={ACCENT_HEX[c].main} />
             </marker>
           ))}
-          <filter id="clicky-glow" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id="doom-glow" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="3.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -261,8 +261,8 @@ export function OverlayView() {
                 stroke={col}
                 strokeWidth={2.5}
                 strokeDasharray={b.style === 'solid' ? undefined : '8 6'}
-                filter="url(#clicky-glow)"
-                style={{ animation: b.style === 'solid' ? undefined : 'clicky-dash-march 1.2s linear infinite' }}
+                filter="url(#doom-glow)"
+                style={{ animation: b.style === 'solid' ? undefined : 'doom-dash-march 1.2s linear infinite' }}
               />
             </g>
           );
@@ -287,7 +287,7 @@ export function OverlayView() {
               strokeWidth={3}
               strokeLinecap="round"
               markerEnd={`url(#arrowhead-${cKey})`}
-              filter="url(#clicky-glow)"
+              filter="url(#doom-glow)"
             />
           );
         })}
@@ -306,7 +306,7 @@ export function OverlayView() {
                 stroke={col}
                 strokeWidth={3.2}
                 strokeLinecap="round"
-                filter="url(#clicky-glow)"
+                filter="url(#doom-glow)"
               />
             );
           }
@@ -320,7 +320,7 @@ export function OverlayView() {
                 fill={`${col}14`}
                 stroke={col}
                 strokeWidth={3}
-                filter="url(#clicky-glow)"
+                filter="url(#doom-glow)"
               />
             );
           }
@@ -334,7 +334,7 @@ export function OverlayView() {
                 stroke={col}
                 strokeWidth={3}
                 strokeLinejoin="round"
-                filter="url(#clicky-glow)"
+                filter="url(#doom-glow)"
               />
             );
           }
@@ -454,7 +454,7 @@ export function OverlayView() {
         return null;
       })}
 
-      {/* 5. Glowing Directional Triangle Pointers + Pill Labels (matches clicky-fl.mp4 & clicky-spatial.mp4) */}
+      {/* 5. Glowing Directional Triangle Pointers + Pill Labels (matches doom-fl.mp4 & doom-spatial.mp4) */}
       {points.map((pt, i) => {
         const c = ACCENT_HEX[pt.color ?? activeAccentKey];
         const px = pt.xNorm * (width - 1);
@@ -468,7 +468,7 @@ export function OverlayView() {
               top: py,
               zIndex: 30,
               transition: 'left 360ms cubic-bezier(0.22, 1, 0.36, 1), top 360ms cubic-bezier(0.22, 1, 0.36, 1)',
-              animation: 'clicky-float-in 200ms ease-out',
+              animation: 'doom-float-in 200ms ease-out',
             }}
           >
             {/* Pulse halo */}
@@ -481,7 +481,7 @@ export function OverlayView() {
                 height: 28,
                 borderRadius: 999,
                 border: `2px solid ${c.main}`,
-                animation: 'clicky-pulse-ring 1.6s ease-out infinite',
+                animation: 'doom-pulse-ring 1.6s ease-out infinite',
               }}
             />
             {/* Glowing triangle cursor pointer */}
@@ -522,27 +522,36 @@ export function OverlayView() {
       {/* 6. Floating Handwritten Sticky Notes (matches hello.mov) */}
       {stickyNotes.map((note) => {
         const pal = STICKY_COLORS[note.color ?? 'yellow'];
+        const detailedNote = note.text.length > 70 || note.text.includes('\n');
+        const noteWidth = detailedNote ? Math.min(320, Math.max(220, width * 0.28), Math.max(1, width - 24)) : 170;
+        const noteMaxHeight = detailedNote ? Math.max(160, height * 0.68) : 128;
+        const noteLeft = Math.max(8, Math.min(note.xNorm * width, width - noteWidth - 8));
+        const noteTop = Math.max(8, Math.min(note.yNorm * height, height - noteMaxHeight - 8));
         return (
           <div
             key={note.id}
             className="handwritten-font"
             style={{
               position: 'absolute',
-              left: note.xNorm * width,
-              top: note.yNorm * height,
-              width: 170,
-              minHeight: 120,
+              left: noteLeft,
+              top: noteTop,
+              width: noteWidth,
+              minHeight: detailedNote ? 140 : 120,
+              maxHeight: detailedNote ? noteMaxHeight : undefined,
+              overflowY: detailedNote ? 'auto' : undefined,
               padding: '14px 16px',
               background: pal.bg,
               borderBottom: `3px solid ${pal.border}`,
               color: pal.ink,
-              fontSize: 22,
-              lineHeight: 1.15,
+              fontSize: detailedNote ? 18 : 22,
+              lineHeight: detailedNote ? 1.25 : 1.15,
               fontWeight: 700,
+              whiteSpace: detailedNote ? 'pre-wrap' : undefined,
+              overflowWrap: detailedNote ? 'anywhere' : undefined,
               transform: 'rotate(-2.5deg)',
               boxShadow: '0 14px 30px rgba(0,0,0,0.22)',
               zIndex: 28,
-              animation: 'clicky-float-in 220ms ease-out',
+              animation: 'doom-float-in 220ms ease-out',
             }}
           >
             {note.text}

@@ -11,10 +11,10 @@ export interface TrayCallbacks {
 }
 
 /**
- * Generates a crisp 16x16 / 32x32 BMP-backed nativeImage icon of Clicky's zigzag ^v^ mark
+ * Generates a crisp 16x16 / 32x32 BMP-backed nativeImage icon of Doom's zigzag ^v^ mark
  * so the Windows system tray icon works cleanly with zero external binary assets.
  */
-function buildClickyTrayIcon(active: boolean, paused: boolean): Electron.NativeImage {
+function buildDoomTrayIcon(active: boolean, paused: boolean): Electron.NativeImage {
   const size = 16;
   const rgba = Buffer.alloc(size * size * 4, 0);
 
@@ -60,9 +60,9 @@ export class TrayIconController {
 
   init(settings: AppSettings, state: SessionState): void {
     if (this.tray) return;
-    const icon = buildClickyTrayIcon(state !== 'IDLE', settings.paused);
+    const icon = buildDoomTrayIcon(state !== 'IDLE', settings.paused);
     this.tray = new Tray(icon);
-    this.tray.setToolTip('Clicky Companion — Idle');
+    this.tray.setToolTip('Doom Companion — Idle');
     this.tray.on('click', () => {
       this.callbacks.onOpenControlCenter();
     });
@@ -72,16 +72,16 @@ export class TrayIconController {
   update(settings: AppSettings, state: SessionState): void {
     if (!this.tray) return;
     const active = state !== 'IDLE';
-    this.tray.setImage(buildClickyTrayIcon(active, settings.paused));
+    this.tray.setImage(buildDoomTrayIcon(active, settings.paused));
     const statusLabel = settings.paused
       ? 'Paused'
       : active
       ? `Active: ${state}`
       : `Ready (${settings.hotkey})`;
-    this.tray.setToolTip(`Clicky Companion — ${statusLabel}`);
+    this.tray.setToolTip(`Doom Companion — ${statusLabel}`);
 
     const menu = Menu.buildFromTemplate([
-      { label: `Clicky Companion (${statusLabel})`, enabled: false },
+      { label: `Doom Companion (${statusLabel})`, enabled: false },
       { type: 'separator' },
       { label: 'Open Control Center', click: () => this.callbacks.onOpenControlCenter() },
       { label: 'Quick Ask (Capture & Prompt)', click: () => this.callbacks.onTriggerQuickAsk() },
@@ -96,7 +96,7 @@ export class TrayIconController {
         click: () => this.callbacks.onToggleMute(),
       },
       { type: 'separator' },
-      { label: 'Quit Clicky Companion', click: () => this.callbacks.onQuit() },
+      { label: 'Quit Doom Companion', click: () => this.callbacks.onQuit() },
     ]);
     this.tray.setContextMenu(menu);
   }

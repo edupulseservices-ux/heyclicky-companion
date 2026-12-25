@@ -7,7 +7,7 @@ import {
   SpatialAnnotationBundle,
 } from '../shared/types';
 
-export interface ClickyBridgeApi {
+export interface DoomBridgeApi {
   getSnapshot: () => Promise<AppSnapshot>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSnapshot>;
   setSecret: (key: SecretKeyName, value: string) => Promise<AppSnapshot>;
@@ -36,7 +36,7 @@ export interface ClickyBridgeApi {
   notifyTtsPlaybackDone: () => void;
 }
 
-const api: ClickyBridgeApi = {
+const api: DoomBridgeApi = {
   getSnapshot: () => ipcRenderer.invoke('app:get-snapshot'),
   updateSettings: (patch) => ipcRenderer.invoke('app:update-settings', patch),
   setSecret: (key, value) => ipcRenderer.invoke('app:set-secret', key, value),
@@ -94,4 +94,4 @@ const api: ClickyBridgeApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('clickyApi', api);
+contextBridge.exposeInMainWorld('doomApi', api);

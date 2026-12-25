@@ -58,7 +58,7 @@ body.overlay-body {
   background: linear-gradient(180deg, #ffffff 0%, #f5f7fa 55%, #e9edf3 100%);
 }
 
-@keyframes clicky-bar-bounce {
+@keyframes doom-bar-bounce {
   0%,
   100% {
     transform: scaleY(0.35);
@@ -68,7 +68,7 @@ body.overlay-body {
   }
 }
 
-@keyframes clicky-pulse-ring {
+@keyframes doom-pulse-ring {
   0% {
     transform: scale(0.8);
     opacity: 0.9;
@@ -79,7 +79,7 @@ body.overlay-body {
   }
 }
 
-@keyframes clicky-float-in {
+@keyframes doom-float-in {
   0% {
     opacity: 0;
     transform: translateY(6px) scale(0.95);
@@ -90,7 +90,7 @@ body.overlay-body {
   }
 }
 
-@keyframes clicky-dash-march {
+@keyframes doom-dash-march {
   to {
     stroke-dashoffset: -28;
   }

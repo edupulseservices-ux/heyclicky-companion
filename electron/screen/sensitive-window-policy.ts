@@ -46,17 +46,17 @@ Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public class ClickyWinInfo {
+public class DoomWinInfo {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 }
 "@
-$h = [ClickyWinInfo]::GetForegroundWindow()
+$h = [DoomWinInfo]::GetForegroundWindow()
 $sb = New-Object System.Text.StringBuilder 512
-[void][ClickyWinInfo]::GetWindowText($h, $sb, $sb.Capacity)
+[void][DoomWinInfo]::GetWindowText($h, $sb, $sb.Capacity)
 [uint32]$procId = 0
-[void][ClickyWinInfo]::GetWindowThreadProcessId($h, [ref]$procId)
+[void][DoomWinInfo]::GetWindowThreadProcessId($h, [ref]$procId)
 $procName = ''
 if ($procId -gt 0) {
   $p = Get-Process -Id $procId -ErrorAction SilentlyContinue

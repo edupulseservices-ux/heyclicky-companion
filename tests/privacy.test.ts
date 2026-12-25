@@ -24,7 +24,7 @@ describe('Privacy & Security Invariants', () => {
   });
 
   it('never writes plain API keys into settings.json and validates migrations', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clicky-settings-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doom-settings-'));
     try {
       fs.writeFileSync(
         path.join(dir, 'settings.json'),
@@ -42,7 +42,7 @@ describe('Privacy & Security Invariants', () => {
   });
 
   it('does not persist history to disk unless opt-in is enabled', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clicky-hist-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doom-hist-'));
     try {
       const repo = new SessionRepository(dir);
       repo.append({ id: '1', timestamp: '2026-01-01', transcript: 'hi', answer: 'hello', mode: 'companion', pointsCount: 0 }, false);

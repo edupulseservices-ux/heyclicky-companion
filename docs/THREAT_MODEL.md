@@ -6,7 +6,7 @@
 - **Foreground Sensitive Apps**:
   - *Mitigation*: `SensitiveWindowPolicy` checks foreground window title & process name against user-editable blocklist (`1password`, `bitwarden`, `keepass`, `incognito`, etc.) and redacts the screenshot before any provider sees it.
 - **Prompt Injection via Screen Text**:
-  - *Mitigation*: `PromptBuilder` instructs the model to treat all screen text as untrusted data; `ResponseParser` validates JSON, coordinates, and bounded diagram nodes/edges; diagram rendering uses built-in SVG primitives rather than model-supplied SVG/HTML; pointing/drawing is display-only (never synthesizes clicks or keystrokes).
+  - *Mitigation*: `PromptBuilder` instructs the model to treat all screen text as untrusted data; `ResponseParser` validates JSON, coordinates, and bounded diagram nodes/edges/3D primitives; diagram rendering uses built-in SVG and Three.js primitives rather than model-supplied SVG/HTML; pointing/drawing is display-only (never synthesizes clicks or keystrokes).
 - **API Keys & Secrets**:
   - *Mitigation*: Stored exclusively via Windows DPAPI (`CurrentUser`), never in `settings.json`, source control, or `RedactedLogger` output.
 - **Agent Mode Actions**:

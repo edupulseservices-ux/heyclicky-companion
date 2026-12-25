@@ -3,6 +3,7 @@ import {
   AgentActionKind,
   AgentTaskProposal,
   AssistantStructuredResponse,
+  Diagram3DPart,
   Diagram3DSpec,
   SpatialAnnotationBundle,
   SpatialArrow,
@@ -230,7 +231,16 @@ function parseStickyNotes(raw: unknown, defaultDisplayId: string, validDisplayId
     const rec = item as Record<string, unknown>;
     const xNorm = Number(rec.x_norm ?? rec.xNorm);
     const yNorm = Number(rec.y_norm ?? rec.yNorm);
-    const text = sanitizeLabel(rec.text, 140);
+    const text =
+      typeof rec.text === 'string'
+        ? rec.text
+            .replace(/\r\n?/g, '\n')
+            .replace(/[^\S\n]+/g, ' ')
+            .replace(/\n[ \t]+/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim()
+            .slice(0, 600)
+        : '';
     if (!isValidNormalizedUnit(xNorm) || !isValidNormalizedUnit(yNorm) || !text) continue;
     const displayId = resolveDisplayId(rec.display_id ?? rec.displayId, defaultDisplayId, validDisplayIds);
     if (!displayId) continue;
@@ -248,6 +258,59 @@ function parseStickyNotes(raw: unknown, defaultDisplayId: string, validDisplayId
   return out;
 }
 
+function parse3DParts(raw: unknown): Diagram3DPart[] {
+  if (!Array.isArray(raw)) return [];
+  const parts: Diagram3DPart[] = [];
+
+  for (const item of raw.slice(0, 24)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const shape = rec.shape;
+    if (
+      shape !== 'box' &&
+      shape !== 'sphere' &&
+      shape !== 'cylinder' &&
+      shape !== 'cone' &&
+      shape !== 'torus'
+    ) {
+      continue;
+    }
+
+    const x = Number(rec.x);
+    const y = Number(rec.y);
+    const z = Number(rec.z);
+    const width = Number(rec.width);
+    const height = Number(rec.height);
+    const depth = Number(rec.depth);
+    const rotationX = Number(rec.rotation_x ?? rec.rotationX ?? 0);
+    const rotationY = Number(rec.rotation_y ?? rec.rotationY ?? 0);
+    const rotationZ = Number(rec.rotation_z ?? rec.rotationZ ?? 0);
+    if (
+      ![x, y, z].every((value) => Number.isFinite(value) && value >= -2 && value <= 2) ||
+      ![width, height, depth].every((value) => Number.isFinite(value) && value >= 0.05 && value <= 2.4) ||
+      ![rotationX, rotationY, rotationZ].every((value) => Number.isFinite(value) && Math.abs(value) <= Math.PI)
+    ) {
+      continue;
+    }
+
+    parts.push({
+      shape,
+      x,
+      y,
+      z,
+      width,
+      height,
+      depth,
+      rotationX,
+      rotationY,
+      rotationZ,
+      color: asAccentColor(rec.color),
+    });
+  }
+
+  return parts;
+}
+
 function parseDiagrams(raw: unknown, defaultDisplayId: string, validDisplayIds: Set<string>): Diagram3DSpec[] {
   if (!Array.isArray(raw)) return [];
   const out: Diagram3DSpec[] = [];
@@ -257,20 +320,24 @@ function parseDiagrams(raw: unknown, defaultDisplayId: string, validDisplayIds: 
     const rec = item as Record<string, unknown>;
     const xNorm = Number(rec.x_norm ?? rec.xNorm);
     const yNorm = Number(rec.y_norm ?? rec.yNorm);
-    const widthNorm = Number(rec.width_norm ?? rec.widthNorm ?? 0.28);
-    const heightNorm = Number(rec.height_norm ?? rec.heightNorm ?? 0.3);
+    const rawWidthNorm = Number(rec.width_norm ?? rec.widthNorm ?? 0.28);
+    const rawHeightNorm = Number(rec.height_norm ?? rec.heightNorm ?? 0.3);
     if (
       !isValidNormalizedUnit(xNorm) ||
       !isValidNormalizedUnit(yNorm) ||
-      !Number.isFinite(widthNorm) ||
-      !Number.isFinite(heightNorm) ||
-      widthNorm <= 0 ||
-      widthNorm > 1 ||
-      heightNorm <= 0 ||
-      heightNorm > 1
+      !Number.isFinite(rawWidthNorm) ||
+      !Number.isFinite(rawHeightNorm) ||
+      rawWidthNorm <= 0 ||
+      rawWidthNorm > 1 ||
+      rawHeightNorm <= 0 ||
+      rawHeightNorm > 1
     ) {
       continue;
     }
+    const widthNorm = Math.min(rawWidthNorm, 1 - xNorm);
+    const heightNorm = Math.min(rawHeightNorm, 1 - yNorm);
+    if (widthNorm <= 0 || heightNorm <= 0) continue;
+
     const displayId = resolveDisplayId(rec.display_id ?? rec.displayId, defaultDisplayId, validDisplayIds);
     if (!displayId) continue;
     const kind = rec.kind;
@@ -278,22 +345,37 @@ function parseDiagrams(raw: unknown, defaultDisplayId: string, validDisplayIds: 
       kind !== 'hardware_board' &&
       kind !== 'geometry_prism' &&
       kind !== 'blueprint_aircraft' &&
-      kind !== 'flowchart_nodes'
+      kind !== 'flowchart_nodes' &&
+      kind !== 'custom_model'
     ) {
       continue;
     }
-    const calloutsRaw = Array.isArray(rec.callouts) ? rec.callouts : [];
+    const parts = kind === 'custom_model' ? parse3DParts(rec.parts) : [];
+
+    const calloutsRaw = Array.isArray(rec.callouts) ? rec.callouts.slice(0, 8) : [];
     const callouts = calloutsRaw
       .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
       .map((c) => {
         const cx = Number(c.x_norm ?? c.xNorm ?? 0.5);
         const cy = Number(c.y_norm ?? c.yNorm ?? 0.5);
+        const targetX = Number(c.target_x_norm ?? c.targetXNorm);
+        const targetY = Number(c.target_y_norm ?? c.targetYNorm);
         return {
           label: sanitizeLabel(c.label, 40) || 'Part',
           xNorm: isValidNormalizedUnit(cx) ? cx : 0.5,
           yNorm: isValidNormalizedUnit(cy) ? cy : 0.5,
+          ...(isValidNormalizedUnit(targetX) && isValidNormalizedUnit(targetY)
+            ? { targetXNorm: targetX, targetYNorm: targetY }
+            : {}),
         };
       });
+    if (
+      kind === 'custom_model' &&
+      (parts.length < 4 ||
+        callouts.filter((callout) => callout.targetXNorm !== undefined && callout.targetYNorm !== undefined).length < 2)
+    ) {
+      continue;
+    }
 
     out.push({
       id: typeof rec.id === 'string' && rec.id ? rec.id : `diagram-${i}`,
@@ -305,6 +387,7 @@ function parseDiagrams(raw: unknown, defaultDisplayId: string, validDisplayIds: 
       title: sanitizeLabel(rec.title, 60) || '3D Reference',
       kind,
       callouts,
+      ...(kind === 'custom_model' ? { parts } : {}),
     });
   }
   return out;
@@ -423,6 +506,181 @@ function parseVectorDiagrams(
   return out;
 }
 
+function fallbackDiagramLabels(answer: string, requestText: string): string[] {
+  let content = answer.trim();
+  const colonIndex = content.indexOf(':');
+  if (colonIndex >= 0 && colonIndex < 120) {
+    content = content.slice(colonIndex + 1);
+  } else {
+    content = content.replace(
+      /^(?:here(?:'s| is)\s+(?:a\s+)?(?:technical\s+)?(?:flow\s?chart|diagram)\s+(?:showing|of)\s+)/i,
+      '',
+    );
+  }
+
+  const labels = content
+    .replace(/(?:->|→|\bthen\b|\bnext\b|\bfinally\b|\band\b)/gi, ',')
+    .split(/[;,!?\.]/)
+    .map((label) => sanitizeLabel(label.replace(/^(?:and|then|also)\s+/i, ''), 48))
+    .filter(Boolean)
+    .slice(0, 5);
+  if (labels.length >= 2) return labels;
+
+  const summary = sanitizeLabel(content || answer, 40);
+  if (!summary) return [];
+  return explicitlyRequestsVectorFlowchart(requestText) || /\bflow\s?chart\b/i.test(answer)
+    ? ['Start', summary, 'Result']
+    : ['Overview', summary];
+}
+
+function explicitlyRequestsVectorFlowchart(requestText: string): boolean {
+  if (/\b(?:3d|3[- ]d|three[- ]d|three[- ]dimensional)\b/i.test(requestText)) return false;
+  return (
+    /\b(?:custom\s+)?vector\s+(?:flow\s?chart|diagram)\b/i.test(requestText) ||
+    /\b(?:create|make|draw|generate|build|show)\b.{0,40}\bflow\s?chart\b/i.test(requestText)
+  );
+}
+
+function explicitlyRequests3DModel(requestText: string): boolean {
+  const mentions3D = /\b(?:3d|3[- ]d|three[- ]d|three[- ]dimensional)\b/i.test(requestText);
+  const mentionsVisualAction = /\b(?:make|create|generate|build|show|see|render|draw|turn|convert|give|want|need)\b/i.test(
+    requestText,
+  );
+  const mentionsModel = /\b(?:model|object|diagram|view|visual|graphic|version|render)\b/i.test(requestText);
+  return (
+    (mentions3D && (mentionsVisualAction || mentionsModel)) ||
+    /\bmodel\s+(?:this|it|that)\b/i.test(requestText) ||
+    /\b(?:make|create|generate|build|show|render|draw|give me)\b.{0,32}\b(?:model|object)\b/i.test(requestText)
+  );
+}
+
+function fallback3DDiagram(requestText: string, answer: string, displayId: string): Diagram3DSpec | undefined {
+  const subject = `${requestText} ${answer}`.toLowerCase();
+  let kind: Diagram3DSpec['kind'];
+  let title: string;
+  let callouts: Diagram3DSpec['callouts'];
+
+  if (/\b(?:vector\s+(?:flow\s?chart|diagram)|flow\s?chart)\b/i.test(requestText)) {
+    kind = 'flowchart_nodes';
+    title = '3D Process Diagram';
+    const positions = [
+      { xNorm: 0.18, yNorm: 0.2, targetXNorm: 0.28, targetYNorm: 0.45 },
+      { xNorm: 0.82, yNorm: 0.5, targetXNorm: 0.5, targetYNorm: 0.5 },
+      { xNorm: 0.2, yNorm: 0.78, targetXNorm: 0.72, targetYNorm: 0.55 },
+    ];
+    callouts = fallbackDiagramLabels(answer, requestText)
+      .slice(0, positions.length)
+      .map((label, index) => ({ label, ...positions[index] }));
+  } else if (/\b(?:aircraft|airplane|fighter|jet|mig[- ]?\d+)\b/.test(subject)) {
+    kind = 'blueprint_aircraft';
+    title = 'Aircraft 3D Model';
+    callouts = [
+      { label: 'Wing', xNorm: 0.18, yNorm: 0.25, targetXNorm: 0.55, targetYNorm: 0.45 },
+      { label: 'Engine', xNorm: 0.82, yNorm: 0.72, targetXNorm: 0.78, targetYNorm: 0.52 },
+    ];
+  } else if (/\b(?:circuit board|motherboard|raspberry\s*pi|pcb)\b/.test(subject)) {
+    kind = 'hardware_board';
+    title = 'Circuit Board 3D Model';
+    callouts = [
+      { label: 'Processor', xNorm: 0.2, yNorm: 0.28, targetXNorm: 0.48, targetYNorm: 0.5 },
+      { label: 'GPIO pins', xNorm: 0.8, yNorm: 0.72, targetXNorm: 0.52, targetYNorm: 0.7 },
+    ];
+  } else if (/\b(?:prism|pyramid)\b/.test(subject)) {
+    kind = 'geometry_prism';
+    title = '3D Geometry Model';
+    callouts = [
+      { label: 'Apex', xNorm: 0.76, yNorm: 0.25, targetXNorm: 0.5, targetYNorm: 0.28 },
+      { label: 'Base', xNorm: 0.22, yNorm: 0.75, targetXNorm: 0.5, targetYNorm: 0.75 },
+    ];
+  } else {
+    return undefined;
+  }
+
+  return {
+    id: 'doom-explicit-3d-fallback',
+    displayId,
+    xNorm: 0.56,
+    yNorm: 0.2,
+    widthNorm: 0.38,
+    heightNorm: 0.52,
+    title,
+    kind,
+    callouts,
+  };
+}
+
+function ensureRequestedGraphics(
+  annotations: SpatialAnnotationBundle,
+  answer: string,
+  requestText: string,
+  displayId: string,
+): string {
+  const explicitVectorRequest = explicitlyRequestsVectorFlowchart(requestText);
+  if (explicitVectorRequest) {
+    annotations.diagrams = [];
+  }
+  if (explicitVectorRequest && annotations.vectorDiagrams.length > 0) return answer;
+
+  const explicit3DRequest = !explicitVectorRequest && explicitlyRequests3DModel(requestText);
+  if (explicit3DRequest) {
+    annotations.vectorDiagrams = [];
+    if (annotations.diagrams.length > 0) return answer;
+    const fallback = fallback3DDiagram(requestText, answer, displayId);
+    if (fallback) {
+      annotations.diagrams.push(fallback);
+      return answer;
+    }
+    return 'I could not create a reliable 3D model from the available context.';
+  }
+
+  if (annotations.vectorDiagrams.length > 0) return answer;
+
+  const claimsFlowchart = /\bflow\s?chart\b/i.test(answer);
+  const hasAnyGraphics =
+    annotations.points.length > 0 ||
+    annotations.arrows.length > 0 ||
+    annotations.boxes.length > 0 ||
+    annotations.drawings.length > 0 ||
+    annotations.stickyNotes.length > 0 ||
+    annotations.diagrams.length > 0;
+  const needsFallback =
+    explicitVectorRequest ||
+    claimsFlowchart ||
+    (/\b(?:explain|how does|how do|show me how|walk me through|break down)\b/i.test(requestText) && !hasAnyGraphics);
+  if (!needsFallback) return answer;
+
+  const labels = fallbackDiagramLabels(answer, requestText);
+  if (labels.length < 2) return answer;
+
+  const nodeSpacing = 1 / (labels.length + 1);
+  const nodeWidth = Math.min(0.22, 0.8 / labels.length);
+  annotations.vectorDiagrams.push({
+    id: 'doom-explanation-fallback',
+    displayId,
+    xNorm: 0.06,
+    yNorm: 0.22,
+    widthNorm: 0.62,
+    heightNorm: 0.42,
+    title: explicitVectorRequest ? 'Flowchart' : 'How it works',
+    nodes: labels.map((label, index) => ({
+      label,
+      xNorm: nodeSpacing * (index + 1),
+      yNorm: 0.5,
+      widthNorm: nodeWidth,
+      heightNorm: 0.22,
+      shape: 'box',
+      color: 'blue',
+    })),
+    edges: labels.slice(1).map((_, index) => ({
+      fromNode: index,
+      toNode: index + 1,
+      arrow: true,
+      color: 'blue',
+    })),
+  });
+  return answer;
+}
+
 function parseAgentProposal(raw: unknown): AgentTaskProposal | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const rec = raw as Record<string, unknown>;
@@ -440,7 +698,7 @@ function parseAgentProposal(raw: unknown): AgentTaskProposal | undefined {
       ? rawKind
       : 'write_markdown_report';
 
-  const rawFilename = sanitizeLabel(rec.target_filename ?? rec.targetFilename, 80) || 'clicky-agent-output.md';
+  const rawFilename = sanitizeLabel(rec.target_filename ?? rec.targetFilename, 80) || 'doom-agent-output.md';
   const safeFilename = rawFilename.replace(/[^a-zA-Z0-9._-]/g, '-');
   const steps = Array.isArray(rec.steps)
     ? rec.steps.filter((s): s is string => typeof s === 'string').map((s) => sanitizeLabel(s, 100)).filter(Boolean)
@@ -523,6 +781,7 @@ export class ResponseParser {
     rawOutput: string,
     defaultDisplayId: string,
     validDisplayIds: string[] = [],
+    requestText = '',
   ): AssistantStructuredResponse {
     const validSet = new Set(validDisplayIds);
     if (validSet.size === 0 && defaultDisplayId) {
@@ -556,9 +815,11 @@ export class ResponseParser {
       // Also parse any legacy tags if model mixed them into answer
       const legacy = parseLegacyPointTags(jsonObj.answer, defaultDisplayId, validSet);
       annotations.points.push(...legacy.points);
+      const answer = legacy.cleanText || jsonObj.answer.trim();
+      const finalAnswer = ensureRequestedGraphics(annotations, answer, requestText, defaultDisplayId);
 
       return {
-        answer: legacy.cleanText || jsonObj.answer.trim(),
+        answer: finalAnswer,
         mode,
         annotations,
         agentProposal,
@@ -568,9 +829,10 @@ export class ResponseParser {
     const legacy = parseLegacyPointTags(rawOutput, defaultDisplayId, validSet);
     const annotations = emptyAnnotations();
     annotations.points = legacy.points;
+      const answer = ensureRequestedGraphics(annotations, legacy.cleanText, requestText, defaultDisplayId);
 
     return {
-      answer: legacy.cleanText,
+        answer,
       mode: 'companion',
       annotations,
     };

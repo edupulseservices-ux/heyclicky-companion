@@ -1,7 +1,7 @@
-import type { ClickyBridgeApi } from '../electron/preload';
+import type { DoomBridgeApi } from '../electron/preload';
 
 declare global {
   interface Window {
-    clickyApi?: ClickyBridgeApi;
+    doomApi?: DoomBridgeApi;
   }
 }
